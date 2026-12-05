@@ -44,3 +44,7 @@ next-env.d.ts
 .data/
 .neon
 !.env.example
+
+# Playwright
+/playwright-report/
+/test-results/

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
 import {
-  UserError, addDocument, closeCase, createCase, generateLetter, overrideEvidence,
+  UserError, addDocument, addDocumentChunk, closeCase, createCase, generateLetter, overrideEvidence,
   recordDecision, runEvidence, saveLetter, signLetter, submitCase,
 } from "@/lib/cases";
 import type { FormState } from "./auth";
@@ -61,16 +61,37 @@ export async function uploadAction(_: FormState, form: FormData): Promise<FormSt
     const user = await requirePermission("case.edit");
     const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length === 0) throw new UserError("Choose at least one file.");
-    for (const f of files) await addDocument(user, caseId, f);
+    for (const f of files) await addDocument(user, caseId, f, { background: true });
     return `${files.length} document${files.length > 1 ? "s" : ""} added.`;
   }, caseId);
+}
+
+/** Called by the browser uploader for each 3 MB piece of a file. */
+export async function uploadChunkAction(form: FormData): Promise<{ ok: boolean; done?: boolean; error?: string }> {
+  const caseId = String(form.get("caseId"));
+  try {
+    const user = await requirePermission("case.edit");
+    const chunk = form.get("chunk");
+    if (!(chunk instanceof Blob)) throw new UserError("Invalid upload.");
+    const done = await addDocumentChunk(user, caseId, {
+      uploadId: String(form.get("uploadId")), index: Number(form.get("index")), total: Number(form.get("total")),
+      name: String(form.get("name") ?? "document"), type: String(form.get("type") ?? ""), data: Buffer.from(await chunk.arrayBuffer()),
+    });
+    if (done) revalidatePath(`/app/cases/${caseId}`);
+    return { ok: true, done };
+  } catch (e) {
+    if (e instanceof UserError) return { ok: false, error: e.message };
+    if (e instanceof Error && e.message.startsWith("You don't have permission")) return { ok: false, error: e.message };
+    console.error("upload failed", e instanceof Error ? e.name : "unknown");
+    return { ok: false, error: "The upload failed. Please try again." };
+  }
 }
 
 export async function analyzeAction(_: FormState, form: FormData): Promise<FormState> {
   const caseId = String(form.get("caseId"));
   return guard(async () => {
-    await runEvidence(await requirePermission("case.edit"), caseId);
-    return "Evidence check complete.";
+    await runEvidence(await requirePermission("case.edit"), caseId, { background: true });
+    return "Reading the chart. This page updates when it's done (usually under a minute).";
   }, caseId);
 }
 
@@ -85,8 +106,8 @@ export async function letterAction(_: FormState, form: FormData): Promise<FormSt
   const caseId = String(form.get("caseId"));
   const kind = form.get("kind") === "appeal" ? "appeal" : "necessity";
   return guard(async () => {
-    await generateLetter(await requirePermission("case.edit"), caseId, kind);
-    return "Draft ready. Review and fill in anything marked NEEDS INPUT.";
+    await generateLetter(await requirePermission("case.edit"), caseId, kind, { background: true });
+    return "Drafting. This page updates when the draft is ready.";
   }, caseId);
 }
 

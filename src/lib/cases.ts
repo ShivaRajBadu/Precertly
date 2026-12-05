@@ -1,8 +1,9 @@
+import { after } from "next/server";
 import { sql } from "./db";
-import { decrypt, decryptJson, encrypt, encryptJson, sha256 } from "./crypto";
+import { decrypt, decryptBytes, decryptJson, encrypt, encryptBytes, encryptJson, sha256 } from "./crypto";
 import { audit } from "./audit";
 import { storage } from "./storage";
-import { readPages, ALLOWED_TYPES, MAX_UPLOAD_BYTES } from "./pdf";
+import { readPages, ALLOWED_TYPES, MAX_FILE_BYTES } from "./pdf";
 import { extractEvidence, draftLetter, transcribePdf, AiError, type ChartPage } from "./ai";
 import { sendFax, toE164 } from "./fax";
 import {
@@ -15,6 +16,31 @@ import { can } from "./auth";
 // Every query in this file is scoped by practice_id = user.practiceId (tenant isolation).
 
 export class UserError extends Error {}
+
+type RunKind = "evidence" | "letter" | "appeal" | "ocr";
+// A run still "running" after this long is treated as failed (the function was stopped).
+const RUN_TIMEOUT_SECONDS = 330;
+
+async function startRun(caseId: string, kind: RunKind, userId: string): Promise<string> {
+  const [busy] = await sql`select 1 from analysis_runs where case_id = ${caseId} and kind = ${kind} and status = 'running'
+    and created_at > now() - make_interval(secs => ${RUN_TIMEOUT_SECONDS})`;
+  if (busy) throw new UserError("This is already running. The page updates when it finishes.");
+  const [run] = await sql<{ id: string }[]>`
+    insert into analysis_runs (case_id, kind, model, status, created_by) values (${caseId}, ${kind}, 'pending', 'running', ${userId}) returning id`;
+  return run.id;
+}
+
+async function failRun(runId: string, e: unknown, fallback: string): Promise<UserError> {
+  const message = e instanceof AiError || e instanceof UserError ? e.message : fallback;
+  await sql`update analysis_runs set status = 'failed', error = ${message.slice(0, 300)}, finished_at = now() where id = ${runId}`;
+  return new UserError(message);
+}
+
+/** Runs work now (tests, scripts) or after the response is sent (the app), so the browser never waits on the model. */
+async function dispatch(background: boolean, job: () => Promise<void>) {
+  if (!background) return job();
+  after(() => job().catch(() => { /* failure is recorded on the run */ }));
+}
 
 // ---------------- Reads ----------------
 
@@ -73,9 +99,9 @@ export async function getCase(user: SessionUser, id: string) {
     where c.id = ${id} and c.practice_id = ${user.practiceId}`;
   if (!c) return null;
 
-  const [documents, evidence, letters, submissions] = await Promise.all([
-    sql<{ id: string; filename: string; mime: string; size_bytes: number; page_count: number; ocr_used: boolean; created_at: Date }[]>`
-      select id, filename, mime, size_bytes, page_count, ocr_used, created_at from documents
+  const [documents, evidence, letters, submissions, runs] = await Promise.all([
+    sql<{ id: string; filename: string; mime: string; size_bytes: number; page_count: number; ocr_used: boolean; status: "processing" | "ready" | "failed"; error: string | null; created_at: Date }[]>`
+      select id, filename, mime, size_bytes, page_count, ocr_used, status, error, created_at from documents
       where case_id = ${id} and practice_id = ${user.practiceId} order by created_at`,
     sql<{ id: string; criterion_id: string; criterion_text: string; status: EvidenceStatus; override_status: EvidenceStatus | null; rationale: string; citations_enc: string }[]>`
       select e.id, e.criterion_id, e.criterion_text, e.status, e.override_status, e.rationale, e.citations_enc
@@ -88,7 +114,18 @@ export async function getCase(user: SessionUser, id: string) {
       from letters l left join users u on u.id = l.signed_by where l.case_id = ${id} order by l.created_at desc`,
     sql<{ id: string; channel: string; destination: string | null; status: string; external_id: string | null; error: string | null; created_at: Date }[]>`
       select id, channel, destination, status, external_id, error, created_at from submissions where case_id = ${id} order by created_at desc`,
+    sql<{ kind: RunKind; status: string; error: string | null; stale: boolean }[]>`
+      select distinct on (kind) kind, status, error, created_at < now() - make_interval(secs => ${RUN_TIMEOUT_SECONDS}) as stale
+      from analysis_runs where case_id = ${id} order by kind, created_at desc`,
   ]);
+  const ai: Partial<Record<RunKind, { running: boolean; error: string | null }>> = {};
+  for (const r of runs) {
+    const timedOut = r.status === "running" && r.stale;
+    ai[r.kind] = {
+      running: r.status === "running" && !r.stale,
+      error: timedOut ? "This took too long and was stopped. Try again." : r.status === "failed" ? r.error ?? "Something went wrong. Try again." : null,
+    };
+  }
 
   await audit({ practiceId: user.practiceId, userId: user.id }, "case.view", "case", id);
 
@@ -110,6 +147,8 @@ export async function getCase(user: SessionUser, id: string) {
     })),
     letters: letters.map((l) => ({ id: l.id, kind: l.kind, body: decrypt(l.body_enc), version: l.version, signedAt: l.signed_at, signer: l.signer, updatedAt: l.updated_at })),
     submissions,
+    ai,
+    busy: Object.values(ai).some((x) => x?.running) || documents.some((d) => d.status === "processing"),
   };
 }
 
@@ -164,73 +203,109 @@ export async function createCase(user: SessionUser, input: {
   return id;
 }
 
-export async function addDocument(user: SessionUser, caseId: string, file: File) {
-  if (!ALLOWED_TYPES.includes(file.type as (typeof ALLOWED_TYPES)[number])) throw new UserError("Upload a PDF or plain-text file.");
-  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) throw new UserError(`Each file must be under ${MAX_UPLOAD_BYTES / 1024 / 1024} MB. Split larger PDFs and upload the parts.`);
+export type UploadedFile = { name: string; type: string; data: Buffer };
+
+export async function addDocument(user: SessionUser, caseId: string, file: File | UploadedFile, opts: { background?: boolean } = {}) {
+  const f: UploadedFile = file instanceof File ? { name: file.name, type: file.type, data: Buffer.from(await file.arrayBuffer()) } : file;
+  if (!ALLOWED_TYPES.includes(f.type as (typeof ALLOWED_TYPES)[number])) throw new UserError("Upload a PDF or plain-text file.");
+  if (f.data.length === 0 || f.data.length > MAX_FILE_BYTES) throw new UserError(`Each file must be under ${MAX_FILE_BYTES / 1024 / 1024} MB. Split larger PDFs and upload the parts.`);
   const [c] = await sql`select id from cases where id = ${caseId} and practice_id = ${user.practiceId}`;
   if (!c) throw new UserError("Case not found.");
 
-  const data = Buffer.from(await file.arrayBuffer());
-  const read = await readPages(data, file.type);
-  let pages = read.pages;
-  const needsOcr = read.needsOcr;
-  let ocrUsed = false;
-  if (needsOcr) {
-    const [run] = await sql<{ id: string }[]>`
-      insert into analysis_runs (case_id, kind, model, status, created_by) values (${caseId}, 'ocr', 'pending', 'running', ${user.id}) returning id`;
+  const read = await readPages(f.data, f.type);
+  if (!read.needsOcr && read.pages.length === 0) throw new UserError("No readable text was found in this file.");
+
+  const ext = f.type === "application/pdf" ? ".pdf" : ".txt";
+  const key = await storage().put(user.practiceId, f.data, ext);
+  const safeName = f.name.replace(/[^\w .()-]/g, "_").slice(0, 120) || `document${ext}`;
+  const [d] = await sql<{ id: string }[]>`
+    insert into documents (case_id, practice_id, filename, mime, size_bytes, sha256, storage_key, page_count, ocr_used, status, uploaded_by)
+    values (${caseId}, ${user.practiceId}, ${safeName}, ${f.type}, ${f.data.length}, ${sha256(f.data)}, ${key},
+            ${read.needsOcr ? 0 : read.pages.length}, ${read.needsOcr}, ${read.needsOcr ? "processing" : "ready"}, ${user.id})
+    returning id`;
+  if (!read.needsOcr) await savePages(d.id, caseId, read.pages);
+  await audit({ practiceId: user.practiceId, userId: user.id }, "document.upload", "document", d.id, { pages: read.pages.length, ocr: read.needsOcr });
+  if (!read.needsOcr) return;
+
+  // Scanned PDF: transcribe with the AI model.
+  const runId = await startRun(caseId, "ocr", user.id);
+  await dispatch(Boolean(opts.background), async () => {
     try {
-      const ocr = await transcribePdf(data);
-      pages = ocr.pages.sort((a, b) => a.page - b.page).map((p) => p.text);
-      ocrUsed = true;
+      const ocr = await transcribePdf(f.data);
+      const pages = ocr.pages.sort((a, b) => a.page - b.page).map((p) => p.text).filter((t) => t.trim());
+      if (pages.length === 0) throw new UserError("No readable text was found in this scan.");
+      await savePages(d.id, caseId, pages);
       await sql`update analysis_runs set status = 'done', model = ${ocr.model}, input_tokens = ${ocr.usage.input_tokens},
-        output_tokens = ${ocr.usage.output_tokens}, finished_at = now() where id = ${run.id}`;
+        output_tokens = ${ocr.usage.output_tokens}, finished_at = now() where id = ${runId}`;
       await audit({ practiceId: user.practiceId, userId: user.id }, "ai.ocr", "case", caseId, { pages: pages.length });
     } catch (e) {
-      await sql`update analysis_runs set status = 'failed', error = ${e instanceof AiError ? e.message : "OCR failed"}, finished_at = now() where id = ${run.id}`;
-      throw new UserError("This looks like a scanned document and it couldn't be transcribed. Try a clearer scan.");
+      const err = await failRun(runId, e, "This looks like a scanned document and it couldn't be transcribed. Try a clearer scan.");
+      await sql`update documents set status = 'failed', error = ${err.message} where id = ${d.id}`;
+      throw err;
     }
-  }
-  if (pages.length === 0) throw new UserError("No readable text was found in this file.");
-
-  const ext = file.type === "application/pdf" ? ".pdf" : ".txt";
-  const key = await storage().put(user.practiceId, data, ext);
-  const safeName = file.name.replace(/[^\w .()-]/g, "_").slice(0, 120) || `document${ext}`;
-  const docId = await sql.begin(async (tx) => {
-    const [d] = await tx<{ id: string }[]>`
-      insert into documents (case_id, practice_id, filename, mime, size_bytes, sha256, storage_key, page_count, ocr_used, uploaded_by)
-      values (${caseId}, ${user.practiceId}, ${safeName}, ${file.type}, ${file.size}, ${sha256(data)}, ${key}, ${pages.length}, ${ocrUsed}, ${user.id})
-      returning id`;
-    for (const [i, text] of pages.entries()) {
-      await tx`insert into document_pages (document_id, page_no, text_enc) values (${d.id}, ${i + 1}, ${encrypt(text)})`;
-    }
-    await tx`update cases set updated_at = now() where id = ${caseId}`;
-    return d.id;
   });
-  await audit({ practiceId: user.practiceId, userId: user.id }, "document.upload", "document", docId, { pages: pages.length, ocr: ocrUsed });
+}
+
+async function savePages(documentId: string, caseId: string, pages: string[]) {
+  await sql.begin(async (tx) => {
+    for (const [i, text] of pages.entries()) {
+      await tx`insert into document_pages (document_id, page_no, text_enc) values (${documentId}, ${i + 1}, ${encrypt(text)})`;
+    }
+    await tx`update documents set page_count = ${pages.length}, status = 'ready', error = null where id = ${documentId}`;
+    await tx`update cases set updated_at = now() where id = ${caseId}`;
+  });
+}
+
+/** One piece of a chunked upload. When the last piece arrives the file is assembled and added. Returns true when complete. */
+export async function addDocumentChunk(user: SessionUser, caseId: string, chunk: {
+  uploadId: string; index: number; total: number; name: string; type: string; data: Buffer;
+}): Promise<boolean> {
+  const maxChunks = Math.ceil(MAX_FILE_BYTES / (3 * 1024 * 1024)) + 1;
+  if (!/^[\w-]{16,64}$/.test(chunk.uploadId) || chunk.total < 1 || chunk.total > maxChunks || chunk.index < 0 || chunk.index >= chunk.total) {
+    throw new UserError("Invalid upload.");
+  }
+  const [c] = await sql`select id from cases where id = ${caseId} and practice_id = ${user.practiceId}`;
+  if (!c) throw new UserError("Case not found.");
+  const enc = encryptBytes(chunk.data);
+  await sql`insert into upload_chunks (upload_id, idx, practice_id, case_id, iv, tag, data)
+    values (${chunk.uploadId}, ${chunk.index}, ${user.practiceId}, ${caseId}, ${enc.iv}, ${enc.tag}, ${enc.data})
+    on conflict (upload_id, idx) do nothing`;
+  // Clean up abandoned uploads.
+  await sql`delete from upload_chunks where created_at < now() - interval '1 hour'`;
+  if (chunk.index !== chunk.total - 1) return false;
+
+  const parts = await sql<{ idx: number; iv: Buffer; tag: Buffer; data: Buffer }[]>`
+    select idx, iv, tag, data from upload_chunks where upload_id = ${chunk.uploadId} and practice_id = ${user.practiceId} and case_id = ${caseId} order by idx`;
+  await sql`delete from upload_chunks where upload_id = ${chunk.uploadId}`;
+  if (parts.length !== chunk.total || parts.some((p, i) => p.idx !== i)) throw new UserError("Part of the file went missing. Upload it again.");
+  const data = Buffer.concat(parts.map((p) => decryptBytes(p)));
+  await addDocument(user, caseId, { name: chunk.name, type: chunk.type, data }, { background: true });
+  return true;
 }
 
 async function chartPages(caseId: string, practiceId: string): Promise<ChartPage[]> {
   const rows = await sql<{ document_id: string; filename: string; page_no: number; text_enc: string }[]>`
     select dp.document_id, d.filename, dp.page_no, dp.text_enc
     from document_pages dp join documents d on d.id = dp.document_id
-    where d.case_id = ${caseId} and d.practice_id = ${practiceId}
+    where d.case_id = ${caseId} and d.practice_id = ${practiceId} and d.status = 'ready'
     order by d.created_at, dp.page_no`;
   return rows.map((r) => ({ documentId: r.document_id, filename: r.filename, page: r.page_no, text: decrypt(r.text_enc) }));
 }
 
-export async function runEvidence(user: SessionUser, caseId: string) {
+export async function runEvidence(user: SessionUser, caseId: string, opts: { background?: boolean } = {}) {
   const c = await getCase(user, caseId);
   if (!c) throw new UserError("Case not found.");
   if (!c.policy) throw new UserError("No payer policy matches this CPT code yet. Add one under Policies, or review manually.");
   if (["submitted", "approved", "closed", "appeal_submitted"].includes(c.status)) throw new UserError("This case has already been submitted.");
   const pages = await chartPages(caseId, user.practiceId);
   if (pages.length === 0) throw new UserError("Upload chart documents first.");
+  if (c.documents.some((d) => d.status === "processing")) throw new UserError("Wait for scanned documents to finish transcribing.");
 
-  const [run] = await sql<{ id: string }[]>`
-    insert into analysis_runs (case_id, kind, model, status, created_by) values (${caseId}, 'evidence', 'pending', 'running', ${user.id}) returning id`;
+  const run = { id: await startRun(caseId, "evidence", user.id) };
+  await dispatch(Boolean(opts.background), async () => {
   try {
     const { output, usage, model } = await extractEvidence({
-      payerName: c.payer.name, policyTitle: c.policy.title, policyVersion: c.policy.version, criteria: c.policy.criteria,
+      payerName: c.payer.name, policyTitle: c.policy!.title, policyVersion: c.policy!.version, criteria: c.policy!.criteria,
       cptCode: c.cptCode, icd10: c.icd10, serviceDesc: c.serviceDesc, pages,
     });
     const pageText = new Map(pages.map((p) => [`${p.documentId}:${p.page}`, p.text]));
@@ -257,10 +332,9 @@ export async function runEvidence(user: SessionUser, caseId: string) {
     });
     await audit({ practiceId: user.practiceId, userId: user.id }, "ai.evidence", "case", caseId, { criteria: results.length });
   } catch (e) {
-    await sql`update analysis_runs set status = 'failed', error = ${e instanceof Error ? e.message.slice(0, 300) : "error"}, finished_at = now() where id = ${run.id}`;
-    if (e instanceof AiError || e instanceof UserError) throw new UserError(e.message);
-    throw new UserError("The analysis failed. Please try again in a minute.");
+    throw await failRun(run.id, e, "The analysis failed. Please try again in a minute.");
   }
+  });
 }
 
 export async function overrideEvidence(user: SessionUser, caseId: string, evidenceId: string, status: EvidenceStatus | null) {
@@ -277,20 +351,20 @@ export async function overrideEvidence(user: SessionUser, caseId: string, eviden
   }
 }
 
-export async function generateLetter(user: SessionUser, caseId: string, kind: "necessity" | "appeal") {
+export async function generateLetter(user: SessionUser, caseId: string, kind: "necessity" | "appeal", opts: { background?: boolean } = {}) {
   const c = await getCase(user, caseId);
   if (!c) throw new UserError("Case not found.");
   if (!c.policy || c.evidence.length === 0) throw new UserError("Run the evidence check first.");
   if (kind === "appeal" && c.status !== "denied") throw new UserError("Appeals can only be drafted for denied cases.");
   const docs = new Map(c.documents.map((d) => [d.id, d.filename]));
   const [practice] = await sql<{ name: string }[]>`select name from practices where id = ${user.practiceId}`;
-  const [run] = await sql<{ id: string }[]>`
-    insert into analysis_runs (case_id, kind, model, status, created_by) values (${caseId}, ${kind === "appeal" ? "appeal" : "letter"}, 'pending', 'running', ${user.id}) returning id`;
+  const run = { id: await startRun(caseId, kind === "appeal" ? "appeal" : "letter", user.id) };
+  await dispatch(Boolean(opts.background), async () => {
   try {
     const { text, usage, model } = await draftLetter({
       kind, practiceName: practice.name, payerName: c.payer.name, patientName: c.patient.name, patientDob: c.patient.dob,
       memberId: c.patient.memberId, cptCode: c.cptCode, icd10: c.icd10, serviceDesc: c.serviceDesc,
-      clinicianName: c.orderingName, policyTitle: c.policy.title, denialReason: c.denialReason, decisionRef: c.decisionRef,
+      clinicianName: c.orderingName, policyTitle: c.policy!.title, denialReason: c.denialReason, decisionRef: c.decisionRef,
       evidence: c.evidence.map((e) => ({
         criterion: e.criterion, status: e.status, rationale: e.rationale,
         citations: e.citations.map((ci) => ({ filename: docs.get(ci.document_id) ?? "chart", page: ci.page, quote: ci.quote })),
@@ -303,10 +377,9 @@ export async function generateLetter(user: SessionUser, caseId: string, kind: "n
       output_tokens = ${usage.output_tokens}, finished_at = now() where id = ${run.id}`;
     await audit({ practiceId: user.practiceId, userId: user.id }, "ai.letter", "case", caseId, { kind });
   } catch (e) {
-    await sql`update analysis_runs set status = 'failed', error = ${e instanceof Error ? e.message.slice(0, 300) : "error"}, finished_at = now() where id = ${run.id}`;
-    if (e instanceof AiError) throw new UserError(e.message);
-    throw new UserError("The letter could not be drafted. Please try again.");
+    throw await failRun(run.id, e, "The letter could not be drafted. Please try again.");
   }
+  });
 }
 
 export async function saveLetter(user: SessionUser, caseId: string, letterId: string, body: string) {

@@ -29,13 +29,17 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse(process.env);
+  // Vercel preview deployments get a unique URL; use it unless APP_URL is set explicitly.
+  const source = { ...process.env };
+  if (!source.APP_URL && source.VERCEL_URL) source.APP_URL = `https://${source.VERCEL_URL}`;
+  const parsed = schema.safeParse(source);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(`Invalid or missing environment variables: ${fields}`);
   }
   if (parsed.data.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
-    if (!parsed.data.APP_URL.startsWith("https://")) throw new Error("APP_URL must be https in production");
+    const local = ["localhost", "127.0.0.1"].includes(new URL(parsed.data.APP_URL).hostname);
+    if (!parsed.data.APP_URL.startsWith("https://") && !local) throw new Error("APP_URL must be https in production");
     if (parsed.data.STORAGE_DRIVER === "local") throw new Error("Use STORAGE_DRIVER=s3 or db in production");
   }
   cached = parsed.data;

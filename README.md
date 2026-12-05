@@ -52,7 +52,21 @@ vercel env ls production  # DATABASE_URL(_UNPOOLED), PHI_ENCRYPTION_KEY, AI_MODE
 npm run db:migrate        # run before deploying a release with new migrations
 ```
 
-On Vercel, uploaded documents are stored AES-256-GCM encrypted in Neon (`STORAGE_DRIVER=db`), uploads are capped at 4 MB per file (Vercel's request limit), and the fax outbox only records the submission.
+- **Migrations run on every Vercel build** (`vercel-build` script) before `next build`.
+- **Preview deployments** (pull requests) use the Neon branch `preview` and their own encryption key, never production data.
+- Uploaded documents are stored AES-256-GCM encrypted in Neon (`STORAGE_DRIVER=db`). The browser sends files in 3 MB chunks, so files up to 25 MB work despite Vercel's 4.5 MB request limit.
+- AI steps (evidence check, letters, scan transcription) run in the background after the response; the case page refreshes itself until they finish.
+- The fax outbox only records the submission; staff download the **submission packet PDF** (cover sheet, signed letter, chart pages) and fax or upload it.
+
+## Tests
+
+```bash
+npm test                                   # unit + integration tests (local Docker DB via TEST_DATABASE_URL)
+npm run build && npm run test:e2e          # browser test: signup, 2FA, 7 MB chunked upload, AI (mocked), sign, packet, re-login
+npm run ai:smoke                           # one real AI call with a synthetic chart
+```
+
+CI (GitHub Actions) runs typecheck, lint, tests, build and the browser test on every push. The browser test uses `AI_MODEL=mock/test`, which the app only accepts on localhost.
 
 ## Checks
 

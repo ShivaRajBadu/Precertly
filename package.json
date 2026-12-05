@@ -12,7 +12,9 @@
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.mts",
     "db:seed": "tsx --env-file-if-exists=.env scripts/seed.mts",
     "db:setup": "npm run db:migrate && npm run db:seed",
-    "ai:smoke": "tsx --env-file=.env scripts/ai-smoke.mts"
+    "ai:smoke": "tsx --env-file=.env scripts/ai-smoke.mts",
+    "test:e2e": "playwright test",
+    "vercel-build": "tsx scripts/migrate.mts && next build"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.115",
@@ -23,6 +25,7 @@
     "ai": "^7.1.1",
     "bcryptjs": "^3.0.3",
     "next": "16.5.0",
+    "pdf-lib": "^1.17.1",
     "postgres": "^4.2.0",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
@@ -31,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^24.19.4",

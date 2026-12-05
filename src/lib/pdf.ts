@@ -1,7 +1,8 @@
 import { extractText, getDocumentProxy } from "unpdf";
 
-// Vercel functions accept request bodies up to 4.5 MB; elsewhere allow 20 MB.
-export const MAX_UPLOAD_BYTES = (process.env.VERCEL ? 4 : 20) * 1024 * 1024;
+// Largest chart file. The browser sends files in 3 MB chunks, so this isn't limited by the host's request size.
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const UPLOAD_CHUNK_BYTES = 3 * 1024 * 1024;
 export const ALLOWED_TYPES = ["application/pdf", "text/plain"] as const;
 
 /** Returns per-page text. A page with almost no text is likely a scan and needs OCR. */

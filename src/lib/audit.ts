@@ -6,7 +6,7 @@ export type AuditAction =
   | "auth.mfa_verified" | "auth.mfa_failed" | "auth.mfa_enabled" | "auth.mfa_disabled" | "auth.password_reset"
   | "user.reset_link" | "user.mfa_reset" | "practice.update"
   | "user.invite" | "user.join" | "user.disable"
-  | "patient.create" | "case.create" | "case.view" | "case.update" | "case.decision"
+  | "patient.create" | "case.create" | "case.view" | "case.packet" | "case.update" | "case.decision"
   | "document.upload" | "document.view"
   | "ai.evidence" | "ai.letter" | "ai.ocr"
   | "evidence.override"

@@ -6,11 +6,12 @@ import { getCase, type CaseDetail } from "@/lib/cases";
 import { evaluateCriteria, findPlaceholders } from "@/lib/domain";
 import {
   analyzeAction, closeAction, decisionAction, letterAction, overrideAction,
-  saveLetterAction, signAction, submitAction, uploadAction,
+  saveLetterAction, signAction, submitAction,
 } from "@/app/actions/cases";
 import { ActionForm, Submit } from "@/components/action-form";
 import { DeadlineChip, EvidenceDot, StatusBadge, fmtDate, fmtDateTime } from "@/components/ui";
-import { MAX_UPLOAD_BYTES } from "@/lib/pdf";
+import { MAX_FILE_BYTES, UPLOAD_CHUNK_BYTES } from "@/lib/pdf";
+import { AutoRefresh, ChunkedUploader, Working } from "@/components/live";
 
 // AI analysis and letter drafting can take a minute or two.
 export const maxDuration = 300;
@@ -62,6 +63,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         </div>
       </div>
 
+      <AutoRefresh active={c.busy} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           {/* 1. Documents */}
@@ -71,18 +73,17 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                 {c.documents.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[15px]">
                     <a className="font-semibold text-cobalt hover:underline" href={`/api/documents/${d.id}`} target="_blank" rel="noreferrer">{d.filename}</a>
-                    <span className="muted">{d.page_count} page{d.page_count === 1 ? "" : "s"}{d.ocr_used ? " · transcribed from scan" : ""} · {fmtDate(d.created_at)}</span>
+                    {d.status === "processing" ? <span className="text-sm text-cobalt">Transcribing scan…</span>
+                      : d.status === "failed" ? <span className="text-sm text-red-700">{d.error ?? "Couldn't read this file."}</span>
+                      : <span className="muted">{d.page_count} page{d.page_count === 1 ? "" : "s"}{d.ocr_used ? " · transcribed from scan" : ""} · {fmtDate(d.created_at)}</span>}
                   </li>
                 ))}
               </ul>
             )}
             {!submittedish && (
-              <ActionForm action={uploadAction} hidden={hidden} encType="multipart/form-data" className="flex flex-wrap items-center gap-3">
-                <input type="file" name="files" accept="application/pdf,text/plain" multiple required className="text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-soft file:px-4 file:font-semibold" aria-label="Chart documents" />
-                <Submit className="btn-ghost" pendingText="Reading…">Upload</Submit>
-              </ActionForm>
+              <ChunkedUploader caseId={c.id} maxBytes={MAX_FILE_BYTES} chunkBytes={UPLOAD_CHUNK_BYTES} />
             )}
-            <p className="muted mt-3">Visit notes, imaging reports, therapy notes and medication history. PDFs up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB each; scans are transcribed automatically.</p>
+            <p className="muted mt-3">Visit notes, imaging reports, therapy notes and medication history. PDFs up to {MAX_FILE_BYTES / 1024 / 1024} MB each; scans are transcribed automatically.</p>
           </Step>
 
           {/* 2. Evidence */}
@@ -127,9 +128,11 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                 ))}
               </ul>
             )}
-            {c.policy && !submittedish && (
+            {c.ai.evidence?.running && <div className="mb-3"><Working>Reading the chart and checking each criterion. Usually under a minute.</Working></div>}
+            {c.ai.evidence?.error && !c.ai.evidence.running && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">Last evidence check failed: {c.ai.evidence.error}</p>}
+            {c.policy && !submittedish && !c.ai.evidence?.running && (
               <ActionForm action={analyzeAction} hidden={hidden}>
-                <Submit className={c.evidence.length ? "btn-ghost" : "btn-blue"} pendingText="Reading the chart (about a minute)…">
+                <Submit className={c.evidence.length ? "btn-ghost" : "btn-blue"} pendingText="Starting…">
                   {c.evidence.length ? "Re-run evidence check" : "Run evidence check"}
                 </Submit>
               </ActionForm>
@@ -195,6 +198,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                 {c.submissions.map((s) => <li key={s.id}><b>{s.channel === "fax" ? "Fax" : "Portal"}</b> · {s.status} · {fmtDateTime(s.created_at)}{s.external_id && <div className="muted break-all">Ref {s.external_id}</div>}</li>)}
               </ul>
             )}
+            {c.submissions.length > 0 && <a className="mt-3 inline-block text-sm font-semibold text-cobalt underline" href={`/api/cases/${c.id}/packet`}>Download packet (PDF)</a>}
           </div>
           {c.policy?.source && <div className="card"><a className="text-cobalt underline" href={c.policy.source} target="_blank" rel="noreferrer">Source policy document</a></div>}
           {!["closed", "approved"].includes(c.status) && (
@@ -216,7 +220,9 @@ function LetterStep({ c, kind, letter, n, canSign, locked }: {
   const title = kind === "appeal" ? "Appeal letter" : "Letter of medical necessity";
   return (
     <Step n={n} title={title} done={Boolean(letter?.signedAt)} note={letter ? `Version ${letter.version}` : undefined}>
-      {!letter && (
+      {c.ai[kind === "appeal" ? "appeal" : "letter"]?.running && <div className="mb-3"><Working>Drafting the {kind === "appeal" ? "appeal" : "letter"} from the verified evidence…</Working></div>}
+      {(() => { const r = c.ai[kind === "appeal" ? "appeal" : "letter"]; return r?.error && !r.running ? <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">Last draft failed: {r.error}</p> : null; })()}
+      {!letter && !c.ai[kind === "appeal" ? "appeal" : "letter"]?.running && (
         <ActionForm action={letterAction} hidden={{ ...hidden, kind }}>
           <p className="mb-3 text-[15px] text-mute">{c.evidence.length ? "Drafted only from the verified evidence above. Anything not in the chart is left for you to fill in." : "Run the evidence check first."}</p>
           <Submit pendingText="Drafting…">Draft {kind === "appeal" ? "appeal" : "letter"}</Submit>
@@ -255,6 +261,10 @@ function LetterStep({ c, kind, letter, n, canSign, locked }: {
 function SubmitForm({ c }: { c: CaseDetail }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft p-4 md:col-span-2">
+        <p className="text-[15px]"><b>Submission packet:</b> cover sheet, signed letter and every chart page in one PDF. Fax it or upload it to the payer portal.</p>
+        <a className="btn-blue" href={`/api/cases/${c.id}/packet`}>Download packet (PDF)</a>
+      </div>
       <ActionForm action={submitAction} hidden={{ caseId: c.id, channel: "fax" }} className="rounded-lg border border-line p-4">
         <h3 className="font-bold">Fax the packet</h3>
         <p className="muted mb-3">Signed letter plus all chart documents, with a cover sheet.</p>

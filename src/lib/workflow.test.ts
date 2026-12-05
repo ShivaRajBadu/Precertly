@@ -130,6 +130,70 @@ describe.skipIf(!run)("prior auth workflow", async () => {
     expect(call.denialReason).toBe("Insufficient conservative therapy.");
   });
 
+  it("assembles chunked uploads and rejects incomplete ones", async () => {
+    const id = await cases.createCase(owner, {
+      patientName: "Chunk Synthetic", patientDob: "1970-02-02", memberId: "", payerId: "sample-ppo",
+      cptCode: "29881", icd10: [], serviceDesc: "Knee scope", urgency: "standard", orderingUserId: null,
+    });
+    const text = Buffer.from("Knee locks weekly.\fMRI shows a medial meniscus tear.");
+    const parts = [text.subarray(0, 10), text.subarray(10, 30), text.subarray(30)];
+    const uploadId = "test-upload-" + Date.now();
+    for (const [i, data] of parts.entries()) {
+      const done = await cases.addDocumentChunk(owner, id, { uploadId, index: i, total: 3, name: "big.txt", type: "text/plain", data });
+      expect(done).toBe(i === 2);
+    }
+    const c = await cases.getCase(owner, id);
+    expect(c!.documents).toHaveLength(1);
+    expect(c!.documents[0].page_count).toBe(2);
+    const [left] = await sql<{ n: number }[]>`select count(*)::int as n from upload_chunks where upload_id = ${uploadId}`;
+    expect(left.n).toBe(0);
+
+    const broken = "test-broken-" + Date.now();
+    await cases.addDocumentChunk(owner, id, { uploadId: broken, index: 0, total: 3, name: "x.txt", type: "text/plain", data: parts[0] });
+    await expect(cases.addDocumentChunk(owner, id, { uploadId: broken, index: 2, total: 3, name: "x.txt", type: "text/plain", data: parts[2] })).rejects.toThrow("went missing");
+    await expect(cases.addDocumentChunk(outsider, id, { uploadId: "test-outsider-0000", index: 0, total: 1, name: "x.txt", type: "text/plain", data: parts[0] })).rejects.toThrow("Case not found");
+  });
+
+  it("transcribes scanned PDFs and marks failures", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const blank = await PDFDocument.create();
+    blank.addPage([612, 792]);
+    const scan = Buffer.from(await blank.save());
+    const id = (await cases.listCases(owner, "open")).find((x) => x.serviceDesc === "Knee scope")!.id;
+
+    ai.transcribePdf.mockResolvedValueOnce({ model: "mock", usage: { input_tokens: 1, output_tokens: 1 }, pages: [{ page: 1, text: "Handwritten: knee gives way." }] });
+    await cases.addDocument(owner, id, { name: "scan.pdf", type: "application/pdf", data: scan });
+    let c = await cases.getCase(owner, id);
+    const ok = c!.documents.find((d) => d.filename === "scan.pdf")!;
+    expect(ok.status).toBe("ready");
+    expect(ok.ocr_used).toBe(true);
+    expect(ok.page_count).toBe(1);
+
+    ai.transcribePdf.mockRejectedValueOnce(new Error("boom"));
+    await expect(cases.addDocument(owner, id, { name: "bad-scan.pdf", type: "application/pdf", data: scan })).rejects.toThrow("couldn't be transcribed");
+    c = await cases.getCase(owner, id);
+    expect(c!.documents.find((d) => d.filename === "bad-scan.pdf")!.status).toBe("failed");
+    expect(c!.ai.ocr?.error).toContain("couldn't be transcribed");
+  });
+
+  it("refuses to start a second run while one is in progress", async () => {
+    const [r] = await sql<{ id: string }[]>`insert into analysis_runs (case_id, kind, model, status) values (${caseId}, 'appeal', 'pending', 'running') returning id`;
+    await expect(cases.generateLetter(owner, caseId, "appeal")).rejects.toThrow("already running");
+    expect((await cases.getCase(owner, caseId))!.busy).toBe(true);
+    await sql`delete from analysis_runs where id = ${r.id}`;
+  });
+
+  it("builds a submission packet PDF", async () => {
+    const { buildPacket } = await import("./packet");
+    const { PDFDocument } = await import("pdf-lib");
+    const c = await cases.getCase(owner, caseId);
+    const packet = await buildPacket(owner, c!);
+    expect(Buffer.from(packet.data.subarray(0, 4)).toString()).toBe("%PDF");
+    const pdf = await PDFDocument.load(packet.data);
+    expect(pdf.getPageCount()).toBeGreaterThanOrEqual(4); // cover + letter + 2 chart pages
+    expect(packet.filename).toMatch(/^PA-\d+-packet\.pdf$/);
+  });
+
   it("writes an audit trail without PHI", async () => {
     const rows = await sql<{ action: string; meta: unknown }[]>`select action, meta from audit_log where practice_id = ${owner.practiceId}`;
     const actions = new Set(rows.map((r) => r.action));

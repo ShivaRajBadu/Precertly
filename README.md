@@ -1,4 +1,4 @@
-# Precertly
+# Precertly 
 
 AI prior authorization for independent practices (2 to 20 providers). Precertly matches the chart to the payer's criteria, drafts the letter of medical necessity, tracks the payer's decision deadline, and drafts appeals. **A clinician reviews and signs every submission.**
 

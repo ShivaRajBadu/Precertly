@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Precertly · AI prior authorization for independent practices</title>
 <meta name="description" content="Precertly checks payer rules, builds the evidence packet from your chart, drafts the letter and tracks the decision. Your clinicians sign every submission.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="canonical" href="https://www.precertly.site/">
+<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/archivo-latin.woff2) format('woff2')}
+@font-face{font-family:'Public Sans';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}
 /* VOICE occasion: a startup landing page, calm and credible for clinic managers
    IDEA a payer request packet that gets stamped: form fields, checkboxes, a rubber approval stamp
    PICTURE a live sample case card moving through five stations to an "Approved" stamp
@@ -124,6 +127,62 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.stamp,.bar i{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://www.precertly.site/#organization",
+      "name": "Precertly",
+      "url": "https://www.precertly.site/",
+      "description": "Precertly checks whether a payer needs prior authorization, builds the evidence packet from your chart, drafts the letter, files it, tracks the deadline and drafts the appeal. Your clinicians approve every submission.",
+      "sameAs": [
+        "https://www.instagram.com/precertly2026/",
+        "https://x.com/precertly"
+      ],
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "email": "hello@precertly.com"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://www.precertly.site/#website",
+      "name": "Precertly",
+      "url": "https://www.precertly.site/",
+      "inLanguage": "en",
+      "publisher": {
+        "@id": "https://www.precertly.site/#organization"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://www.precertly.site/#software",
+      "name": "Precertly",
+      "url": "https://www.precertly.site/",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "Web",
+      "description": "Precertly checks whether a payer needs prior authorization, builds the evidence packet from your chart, drafts the letter, files it, tracks the deadline and drafts the appeal. Your clinicians approve every submission.",
+      "publisher": {
+        "@id": "https://www.precertly.site/#organization"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.precertly.site/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Precertly",
+          "item": "https://www.precertly.site/"
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <nav><div class="in">

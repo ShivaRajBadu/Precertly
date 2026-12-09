@@ -19,10 +19,10 @@ export function AuthShell({ title, children, aside }: { title: string; children:
         <Logo light />
         <div className="my-auto max-w-md py-10">
           <h1 className="text-4xl font-extrabold md:text-5xl">Prior auth, prepared before lunch.</h1>
-          <p className="mt-4 text-lg text-[#dfe4ff]">Precertly reads the chart, matches it to the payer&apos;s criteria and drafts the letter. Your clinicians review and sign every submission.</p>
+          <p className="mt-4 text-lg text-[#dfe4ff]">Precertly reads the chart, matches it to the payer&apos;s criteria and drafts the letter. A clinician signs every submission; nothing is filed, attested or appealed on its own.</p>
           {aside}
         </div>
-        <p className="text-sm text-[#c9d0ff]">HIPAA safeguards: encrypted PHI, audit log, clinician sign-off on every submission.</p>
+        <p className="text-sm text-[#c9d0ff]">HIPAA safeguards: encrypted PHI, audit log. A clinician signs every submission; nothing is filed, attested or appealed on its own.</p>
       </section>
       <section className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-md">

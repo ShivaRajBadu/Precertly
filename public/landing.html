@@ -4,8 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Precertly · AI prior authorization for independent practices</title>
-<meta name="description" content="Precertly checks payer rules, builds the evidence packet from your chart, drafts the letter and tracks the decision. Your clinicians sign every submission.">
+<meta name="description" content="Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.">
 <link rel="canonical" href="https://www.precertly.site/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Precertly">
+<meta property="og:title" content="Precertly · AI prior authorization for independent practices">
+<meta property="og:description" content="Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.">
+<meta property="og:url" content="https://www.precertly.site/">
+<meta property="og:image" content="https://www.precertly.site/brand/precertly-social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Precertly — prior auth for independent practices, handled before lunch.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@precertly">
+<meta name="twitter:title" content="Precertly · AI prior authorization for independent practices">
+<meta name="twitter:description" content="Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.">
+<meta name="twitter:image" content="https://www.precertly.site/brand/precertly-social-card.png">
+<meta name="twitter:image:alt" content="Precertly — prior auth for independent practices, handled before lunch.">
+<link rel="icon" href="/brand/precertly-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/precertly-favicon-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="/brand/precertly-apple-touch-icon.png">
 <meta name="toolfound-verify" content="357a34c882a94399c40bc25108a681142df70cebc031e0c4">
 <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,6 +55,9 @@ nav .in{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .logo{font:800 22px Archivo,sans-serif;display:flex;align-items:center;gap:8px;text-decoration:none;margin-right:auto}
 nav a.l{text-decoration:none;opacity:.9;font-size:15px}
 nav a.l:hover{opacity:1;text-decoration:underline}
+.navlinks{display:flex;align-items:center;gap:20px}
+.menu{display:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#fff;cursor:pointer}
+.menu:focus-visible{outline:3px solid #ffb199;outline-offset:2px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;font:600 16px "Public Sans",sans-serif;text-decoration:none;border:2px solid transparent;cursor:pointer}
 .btn.p{background:var(--st);color:#fff}
 .btn.p:hover{background:#c93a20}
@@ -123,7 +144,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 .refs{columns:2;column-gap:32px;font-size:14px;padding-left:18px}
 .refs li{break-inside:avoid;margin-bottom:6px}
 @media(max-width:900px){.htop,.two,.calc{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:36px}.plans{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:700px){nav a.l{display:none}.case{grid-template-columns:minmax(0,1fr)}.case .meta{border-right:0;border-bottom:1px dashed var(--line)}.track{grid-template-columns:minmax(0,1fr)}.track div{border-right:0;border-bottom:1px solid var(--line)}.grid3{grid-template-columns:minmax(0,1fr)}.tl .r{grid-template-columns:minmax(0,1fr);gap:4px}.refs{columns:1}}
+@media(max-width:700px){.menu{display:inline-flex}.navlinks{display:none;flex-basis:100%;flex-direction:column;align-items:flex-start;gap:2px;padding-top:8px}.navlinks.open{display:flex}.navlinks a.l{display:block;padding:8px 0}.case{grid-template-columns:minmax(0,1fr)}.case .meta{border-right:0;border-bottom:1px dashed var(--line)}.track{grid-template-columns:minmax(0,1fr)}.track div{border-right:0;border-bottom:1px solid var(--line)}.grid3{grid-template-columns:minmax(0,1fr)}.tl .r{grid-template-columns:minmax(0,1fr);gap:4px}.refs{columns:1}}
 @media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.stamp,.bar i{transition:none}}
 </style>
@@ -137,7 +158,13 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
       "@id": "https://www.precertly.site/#organization",
       "name": "Precertly",
       "url": "https://www.precertly.site/",
-      "description": "Precertly checks whether a payer needs prior authorization, builds the evidence packet from your chart, drafts the letter, files it, tracks the deadline and drafts the appeal. Your clinicians approve every submission.",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.precertly.site/brand/precertly-mark-512.png",
+        "width": 512,
+        "height": 512
+      },
+      "description": "Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.",
       "sameAs": [
         "https://www.instagram.com/precertly2026/",
         "https://x.com/precertly",
@@ -165,10 +192,33 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
       "url": "https://www.precertly.site/",
       "applicationCategory": "HealthApplication",
       "operatingSystem": "Web",
-      "description": "Precertly checks whether a payer needs prior authorization, builds the evidence packet from your chart, drafts the letter, files it, tracks the deadline and drafts the appeal. Your clinicians approve every submission.",
+      "description": "Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.",
       "publisher": {
         "@id": "https://www.precertly.site/#organization"
-      }
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Check",
+          "price": 0,
+          "priceCurrency": "USD",
+          "description": "Free, per provider: instant auth-required lookups, payer rule library for your specialty, deadline reminders."
+        },
+        {
+          "@type": "Offer",
+          "name": "Practice",
+          "price": 299,
+          "priceCurrency": "USD",
+          "description": "Per provider per month, up to 250 authorizations per provider per month: chart evidence packets and clinician sign-off, electronic submission and status tracking, appeal drafts citing payer criteria."
+        },
+        {
+          "@type": "Offer",
+          "name": "Managed",
+          "price": 6,
+          "priceCurrency": "USD",
+          "description": "Add-on to Practice, per authorization: our team works your queue each day, with phone follow-ups and peer-to-peer scheduling."
+        }
+      ]
     },
     {
       "@type": "BreadcrumbList",
@@ -189,15 +239,19 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 <body>
 <nav><div class="in">
   <a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="#e8472b"/><path d="M7 13.5l4 4 8-9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Precertly</a>
-  <a class="l" href="#how">How it works</a><a class="l" href="#why-now">Why now</a><a class="l" href="#savings">Savings</a><a class="l" href="#pricing">Pricing</a><a class="l" href="#research">Research</a>
-  <a class="l" href="/login">Sign in</a><a class="btn p" href="/signup">Start pilot</a>
+  <button class="menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="navmenu" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <div class="navlinks" id="navmenu">
+    <a class="l" href="#how">How it works</a><a class="l" href="#why-now">Why now</a><a class="l" href="#savings">Savings</a><a class="l" href="#pricing">Pricing</a><a class="l" href="#research">Research</a>
+    <a class="l" href="/login">Sign in</a>
+  </div>
+  <a class="btn p" href="/signup">Start pilot</a>
 </div></nav>
 
 <header class="band hero" id="top"><div class="in">
   <div class="htop">
     <div>
       <h1>Prior auth for independent practices, handled before lunch.</h1>
-      <p class="lede">Precertly checks whether a payer needs prior authorization, builds the evidence packet from your chart, drafts the letter, files it, tracks the deadline and drafts the appeal. Your clinicians approve every submission. Built first for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers.</p>
+      <p class="lede">Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.</p>
       <div class="cta"><a class="btn p" href="/signup">Start a free pilot</a><a class="btn g" href="#savings">Estimate your savings</a></div>
     </div>
     <div class="facts">
@@ -254,7 +308,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <ol class="steps">
     <li><h3>Check</h3><p>When an order is placed, Precertly looks up the payer's current rules and tells you within seconds whether auth is needed.</p></li>
     <li><h3>Gather</h3><p>It reads the visit notes, imaging and labs, and matches each payer criterion to evidence with a page reference.</p></li>
-    <li><h3>Approve</h3><p>A clinician reviews the packet in one screen and signs. Nothing is filed without a human approving it.</p></li>
+    <li><h3>Approve</h3><p>A clinician reviews the packet in one screen and signs. Nothing is filed, attested or appealed on its own.</p></li>
     <li><h3>Submit</h3><p>Precertly files through payer FHIR prior-auth APIs where they exist, and through approved partner channels where they don't.</p></li>
     <li><h3>Track and appeal</h3><p>It watches each decision deadline, alerts on missing information, and drafts an appeal citing the payer's own criteria.</p></li>
   </ol>
@@ -308,7 +362,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <p class="lede">For comparison, outsourced prior-auth staff cost $8 to $15 an hour, and billing companies take 4 to 10% of collections.</p>
   <div class="plans">
     <div class="plan"><h3>Check</h3><div class="price">$0 <small>per provider</small></div><ul><li>Instant "is auth required?" lookups</li><li>Payer rule library for your specialty</li><li>Deadline reminders</li></ul><a class="btn g" href="/signup">Start free</a></div>
-    <div class="plan f"><h3>Practice</h3><div class="price">$299 <small>per provider a month</small></div><ul><li>Everything in Check</li><li>Chart evidence packets and clinician sign-off</li><li>Electronic submission and status tracking</li><li>Appeal drafts citing payer criteria</li><li>Up to 250 auths per provider a month</li></ul><a class="btn p" href="/signup">Join the pilot</a></div>
+    <div class="plan f"><h3>Practice</h3><div class="price">$299 <small>per provider a month</small></div><ul><li>Everything in Check</li><li>Chart evidence packets and clinician sign-off</li><li>Electronic submission and status tracking</li><li>Appeal drafts citing payer criteria</li><li>Up to 250 auths per provider a month</li></ul><p class="src" style="margin:0 0 16px">A clinician signs every submission; nothing is filed, attested or appealed on its own.</p><a class="btn p" href="/signup">Join the pilot</a></div>
     <div class="plan"><h3>Managed</h3><div class="price">+$6 <small>per auth</small></div><ul><li>Everything in Practice</li><li>Our team works your queue each day</li><li>Phone follow-ups and peer-to-peer scheduling</li></ul><a class="btn g" href="mailto:hello@precertly.com">Talk to us</a></div>
   </div>
   <p class="src" style="margin-top:12px">Proposed launch pricing for the pilot; it may change.</p>
@@ -336,7 +390,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
     <p class="lede">Prior auth carries clinical, legal and billing risk. Precertly is built so a person makes every judgment.</p>
   </div>
   <ul class="trust">
-    <li><b>Human sign-off on every submission.</b> Precertly never files, attests or appeals on its own.</li>
+    <li><b>Human sign-off.</b> A clinician signs every submission; nothing is filed, attested or appealed on its own.</li>
     <li><b>HIPAA from day one.</b> We sign a BAA with every practice, and our model providers are under BAAs with zero data retention.</li>
     <li><b>No portal scraping.</b> We use payer APIs and approved partner networks, which keeps us within payer access terms.</li>
     <li><b>Every claim cites its source.</b> Each criterion links to the page of the chart that supports it.</li>
@@ -380,7 +434,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 </div></section>
 
 <footer class="band" style="padding-block:28px"><div class="in">
-  <span>© 2026 Precertly · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/baa">BAA</a></span>
+  <span>© 2026 Precertly · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/baa">BAA</a><br>A clinician signs every submission; nothing is filed, attested or appealed on its own.</span>
   <span>
     <a href="https://www.instagram.com/precertly2026/">Instagram</a> ·
     <a href="https://x.com/precertly">X</a> ·
@@ -390,15 +444,12 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://shapelessai.com/ai-tools/precertly?utm_source=precertly.site" target="_blank" rel="noopener noreferrer" title="Precertly - Featured on ShapelessAI" style="display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 20px 0 14px;border-radius:14px;background:#f8f8f4;border:1.5px solid #cbd9f2;box-sizing:border-box;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif;line-height:1"><img src="https://shapelessai.com/brand/logo-mark.png" alt="" width="54" height="30" style="display:block;height:30px;width:auto" loading="lazy" decoding="async"><span style="display:flex;flex-direction:column;gap:4px"><span style="font-size:10px;font-weight:700;letter-spacing:.16em;color:#595f66">FEATURED ON</span><span style="font-size:20px;font-weight:700;letter-spacing:-.02em;color:#08090b">Shapeless<span style="color:#2e66db">AI</span></span></span></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://nowfound.app/launch/precertly-tg3"><img src="https://nowfound.app/badge/precertly-tg3.svg" alt="Precertly on NowFound" height="32" loading="lazy" decoding="async"></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://another.directory/tools/precertly" title="Listed on Another Directory"><img src="https://another.directory/badges/listed-dark.svg" alt="Listed on Another Directory" width="214" height="48" loading="lazy" decoding="async"></a></span>
-  <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://theaitoolsdir.com/product/precertly?ref=badge" rel="dofollow"><img src="https://theaitoolsdir.com/badge/precertly.svg" alt="Featured on TheAIToolsDir" width="160" height="44" loading="lazy" decoding="async"></a></span>
-  <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://indielineup.com/product/precertly?ref=badge" rel="dofollow"><img src="https://indielineup.com/badge/precertly.svg" alt="Featured on IndieLineup" width="160" height="44" loading="lazy" decoding="async"></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://marketingdb.live" target="_blank" rel="noopener"><img src="https://marketingdb.live/badges/classic-dark.svg" alt="Launched on MarketingDB" width="200" height="48" loading="lazy" decoding="async"/></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://aitrustlist.com/?utm_source=precertly.site" target="_blank" rel="noopener noreferrer"><img src="https://aitrustlist.com/badge-dark.svg" alt="Featured on AITrustList" style="height: 54px; width: auto;" loading="lazy" decoding="async"/></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://hokai.io/" rel="nofollow" title="Listed on Hokai"><img src="https://hokai.io/badges/listed-on-hokai.svg" alt="Listed on Hokai" width="172" height="40" loading="lazy" decoding="async"></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://saasrove.com" target="_blank" rel="noopener"><img src="https://saasrove.com/dark.svg" alt="Featured on SaaSRove" width="160" height="48" loading="lazy" decoding="async"/></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://uno.directory">Listed on uno directory</a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a target="_blank" href="https://thankjohn.com"><img src="https://thankjohn.com/badge-dark.svg" alt="Featured on Thank John" height="54" loading="lazy" decoding="async"></a></span>
-  <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><span style="display:inline-block;text-align:center;font-family:system-ui,sans-serif;line-height:1;"><a href="https://tools.launchllama.co/products/precertly" target="_blank" rel="noopener noreferrer" style="display:block;line-height:0;"><img src="https://tools.launchllama.co/featured-badge.png?v=2" alt="Launch Llama Tools" width="200" height="52" style="display:block;border:0;" loading="lazy" decoding="async"/></a><a href="https://launchmcp.co/?utm_source=badge&amp;utm_medium=referral" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:-2px;padding-top:0;font-size:7px;font-weight:600;color:#888;text-decoration:none;line-height:1;letter-spacing:0.02em;">Launch MCP</a></span></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://codetrendy.com/?utm_source=partner-site&amp;utm_medium=badge" target="_blank" rel="nofollow noopener noreferrer"><img src="https://codetrendy.com/api/badge?style=classic" alt="Listed on CodeTrendy" height="54" loading="lazy" decoding="async"/></a></span>
 </div></footer>
 
@@ -438,6 +489,14 @@ const paint=()=>{
 if(reduce){step=6;paint();}
 else{const tick=()=>{step=step>=8?0:step+1;paint();};paint();setInterval(tick,1100);}
 
+}
+
+const menuBtn=document.getElementById('menuBtn'),navMenu=document.getElementById('navmenu');
+if(menuBtn&&navMenu){
+  const setOpen=open=>{menuBtn.setAttribute('aria-expanded',open?'true':'false');navMenu.classList.toggle('open',open);};
+  menuBtn.addEventListener('click',()=>setOpen(menuBtn.getAttribute('aria-expanded')!=='true'));
+  navMenu.addEventListener('click',e=>{if(e.target.closest('a'))setOpen(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false);});
 }
 </script>
 </body>

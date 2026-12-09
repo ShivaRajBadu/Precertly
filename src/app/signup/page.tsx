@@ -10,23 +10,10 @@ export const metadata: Metadata = { title: "Start your pilot" };
 
 const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
 
-const signupBreadcrumb = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
-    { "@type": "ListItem", "position": 1, "name": "Precertly", "item": "https://www.precertly.site/" },
-    { "@type": "ListItem", "position": 2, "name": "Start your 30-day pilot", "item": "https://www.precertly.site/signup" }
-  ]
-} as const;
-
 export default async function SignupPage() {
   if (await getUser()) redirect("/app");
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(signupBreadcrumb) }}
-      />
       <AuthShell
         title="Start your 30-day pilot"
         aside={<ul className="mt-6 space-y-2 text-[#dfe4ff]">

@@ -71,6 +71,7 @@ nav a.l:hover{opacity:1;text-decoration:underline}
 .facts div{background:var(--co2);padding:14px 16px}
 .facts b{display:block;font:800 clamp(26px,3vw,34px) Archivo,sans-serif;white-space:nowrap}
 .facts span{font-size:14px;color:#dfe4ff}
+.facts div:last-child:nth-child(odd){grid-column:1/-1}
 .case{background:var(--paper);color:var(--ink);border-radius:14px;box-shadow:0 2px 0 rgba(0,0,0,.15);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);overflow:hidden;position:relative}
 .case .meta{padding:22px;border-right:1px dashed var(--line)}
 .case .meta dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0 0;font-size:15px}
@@ -251,14 +252,13 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <div class="htop">
     <div>
       <h1>Prior auth for independent practices, handled before lunch.</h1>
-      <p class="lede">Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts and files the request, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.</p>
+      <p class="lede">Precertly is AI prior-authorization software for independent orthopedic, spine, pain and wound-care practices with 2 to 20 providers. It checks whether a payer needs prior authorization, builds the evidence packet from the chart, drafts the request for a clinician to review and sign, tracks the deadline and drafts the appeal. A clinician signs every submission; nothing is filed, attested or appealed on its own.</p>
       <div class="cta"><a class="btn p" href="/signup">Start a free pilot</a><a class="btn g" href="#savings">Estimate your savings</a></div>
     </div>
     <div class="facts">
       <div><b>40</b><span>prior auths per physician each week</span></div>
       <div><b>13 hrs</b><span>of physician and staff time each week</span></div>
       <div><b>95%</b><span>of physicians report delays in care</span></div>
-      <div><b>~$34K</b><span>a year per provider, by CMS's estimate</span></div>
     </div>
   </div>
 
@@ -309,7 +309,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
     <li><h3>Check</h3><p>When an order is placed, Precertly looks up the payer's current rules and tells you within seconds whether auth is needed.</p></li>
     <li><h3>Gather</h3><p>It reads the visit notes, imaging and labs, and matches each payer criterion to evidence with a page reference.</p></li>
     <li><h3>Approve</h3><p>A clinician reviews the packet in one screen and signs. Nothing is filed, attested or appealed on its own.</p></li>
-    <li><h3>Submit</h3><p>Precertly files through payer FHIR prior-auth APIs where they exist, and through approved partner channels where they don't.</p></li>
+    <li><h3>Submit</h3><p>Once a clinician signs, the request goes to the payer through its FHIR prior-auth API where one exists, and through approved partner channels where it doesn't.</p></li>
     <li><h3>Track and appeal</h3><p>It watches each decision deadline, alerts on missing information, and drafts an appeal citing the payer's own criteria.</p></li>
   </ol>
 </div></section>
@@ -318,13 +318,13 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <div>
     <h2>Why now: the rules changed in 2026</h2>
     <p class="lede">Federal rules now set decision deadlines and require payers to accept prior auth electronically. Payers already use AI to review requests. Small practices need software on their side.</p>
-    <p>Payers in the CMS WISeR pilot pay their AI vendors a share of the money saved, and 61% of physicians worry payer AI is raising denials. Precertly gives practices the same speed and leaves every clinical judgment with a person.</p>
+    <p>In the CMS WISeR model, CMS pays technology vendors a share of the Medicare spending they avert, and a licensed clinician must review every request the vendor doesn't approve (CMS, Oct 2026). 60% of physicians worry AI increases, or will increase, prior auth denials (AMA, May 2026). Precertly gives practices the same speed and leaves every clinical judgment with a person.</p>
   </div>
   <div class="tl">
     <div class="r"><span class="d">Jan 1, 2026</span><span>Payers must decide within 72 hours (urgent) or 7 days (standard) and give specific denial reasons <span class="tag">CMS-0057-F</span></span></div>
     <div class="r"><span class="d">Jan 2026</span><span>CMS WISeR pilot adds AI-assisted prior auth to traditional Medicare in NJ, OH, OK, TX, AZ and WA, for services such as spine procedures, nerve stimulators, knee arthroscopy and skin substitutes</span></div>
     <div class="r"><span class="d">Mar 31, 2026</span><span>Payers publish their first prior-auth approval and denial metrics</span></div>
-    <div class="r hot"><span class="d">Jan 1, 2027</span><span>Medicare Advantage, Medicaid, CHIP and exchange plans must offer a FHIR Prior Authorization API <span class="tag st">4 weeks away</span></span></div>
+    <div class="r hot"><span class="d">Jan 1, 2027</span><span>Medicare Advantage, Medicaid, CHIP and exchange plans must offer a FHIR Prior Authorization API</span></div>
     <div class="r"><span class="d">2027 to 2028</span><span>The MIPS electronic prior-auth measure is a bonus in 2027 and required from 2028</span></div>
     <div class="r"><span class="d">~Oct 2027</span><span>Proposed rule CMS-0062-P would extend the APIs to medical-benefit drugs (not yet final)</span></div>
   </div>
@@ -359,11 +359,10 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 
 <section class="band" id="pricing"><div class="in">
   <h2>Priced per provider, not per seat</h2>
-  <p class="lede">For comparison, outsourced prior-auth staff cost $8 to $15 an hour, and billing companies take 4 to 10% of collections.</p>
   <div class="plans">
     <div class="plan"><h3>Check</h3><div class="price">$0 <small>per provider</small></div><ul><li>Instant "is auth required?" lookups</li><li>Payer rule library for your specialty</li><li>Deadline reminders</li></ul><a class="btn g" href="/signup">Start free</a></div>
     <div class="plan f"><h3>Practice</h3><div class="price">$299 <small>per provider a month</small></div><ul><li>Everything in Check</li><li>Chart evidence packets and clinician sign-off</li><li>Electronic submission and status tracking</li><li>Appeal drafts citing payer criteria</li><li>Up to 250 auths per provider a month</li></ul><p class="src" style="margin:0 0 16px">A clinician signs every submission; nothing is filed, attested or appealed on its own.</p><a class="btn p" href="/signup">Join the pilot</a></div>
-    <div class="plan"><h3>Managed</h3><div class="price">+$6 <small>per auth</small></div><ul><li>Everything in Practice</li><li>Our team works your queue each day</li><li>Phone follow-ups and peer-to-peer scheduling</li></ul><a class="btn g" href="mailto:hello@precertly.com">Talk to us</a></div>
+    <div class="plan"><h3>Managed</h3><div class="price">+$6 <small>per auth</small></div><ul><li>Everything in Practice</li><li>Our team works your queue each day</li><li>Phone follow-ups and peer-to-peer scheduling</li></ul><a class="btn g" href="mailto:precertly@gmail.com?subject=Managed%20plan">Talk to us</a></div>
   </div>
   <p class="src" style="margin-top:12px">Proposed launch pricing for the pilot; it may change.</p>
 </div></section>
@@ -409,7 +408,6 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
     <li><a href="https://www.kff.org/medicare/medicare-advantage-insurers-made-nearly-53-million-prior-authorization-determinations-in-2024/">KFF: Medicare Advantage prior auth, 2024</a></li>
     <li><a href="https://www.kff.org/patient-consumer-protections/prior-authorization-metrics-provide-new-insights-into-insurer-practices-but-gaps-remain/">KFF: first payer prior auth metrics</a></li>
     <li><a href="https://www.caqh.org/blog/2025-caqh-index-shows-u.s.-healthcare-avoided-258-billion-and-accelerated-automation-interoperability-and-ai-adoption">CAQH Index 2025</a></li>
-    <li><a href="https://www.ama-assn.org/press-center/ama-press-releases/physicians-concerned-ai-increases-prior-authorization-denials">AMA: physicians concerned about payer AI denials</a></li>
     <li><a href="https://www.healthcaredive.com/news/insurer-prior-authorization-commitment-update-ahip-bcbsa/816819/">AHIP and BCBSA pledge progress update</a></li>
     <li><a href="https://hl7.org/fhir/us/davinci-crd/2.2.1/en/index.html">HL7 Da Vinci prior auth standards</a></li>
   </ul>
@@ -429,7 +427,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
     <h3>Start in 10 minutes</h3>
     <p>Create a workspace, upload one chart, and see the evidence packet Precertly builds. Free for 30 days, no credit card.</p>
     <div class="cta"><a class="btn p" href="/signup">Create your workspace</a><a class="btn g" href="/login">Sign in</a></div>
-    <p class="src" style="margin-top:12px">Questions: hello@precertly.com</p>
+    <p class="src" style="margin-top:12px">Questions? Email <a href="mailto:precertly@gmail.com">precertly@gmail.com</a>. Please don't include patient information.</p>
   </div>
 </div></section>
 
@@ -440,7 +438,7 @@ footer .in{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
     <a href="https://x.com/precertly">X</a> ·
     <a href="https://www.reddit.com/user/precertly/">Reddit</a>
   </span>
-  <span>hello@precertly.com</span>
+  <span><a href="mailto:precertly@gmail.com">precertly@gmail.com</a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://shapelessai.com/ai-tools/precertly?utm_source=precertly.site" target="_blank" rel="noopener noreferrer" title="Precertly - Featured on ShapelessAI" style="display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 20px 0 14px;border-radius:14px;background:#f8f8f4;border:1.5px solid #cbd9f2;box-sizing:border-box;text-decoration:none;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif;line-height:1"><img src="https://shapelessai.com/brand/logo-mark.png" alt="" width="54" height="30" style="display:block;height:30px;width:auto" loading="lazy" decoding="async"><span style="display:flex;flex-direction:column;gap:4px"><span style="font-size:10px;font-weight:700;letter-spacing:.16em;color:#595f66">FEATURED ON</span><span style="font-size:20px;font-weight:700;letter-spacing:-.02em;color:#08090b">Shapeless<span style="color:#2e66db">AI</span></span></span></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://nowfound.app/launch/precertly-tg3"><img src="https://nowfound.app/badge/precertly-tg3.svg" alt="Precertly on NowFound" height="32" loading="lazy" decoding="async"></a></span>
   <span class="featured-badge" style="flex-basis:100%;display:flex;align-items:center;gap:12px"><a href="https://another.directory/tools/precertly" title="Listed on Another Directory"><img src="https://another.directory/badges/listed-dark.svg" alt="Listed on Another Directory" width="214" height="48" loading="lazy" decoding="async"></a></span>
